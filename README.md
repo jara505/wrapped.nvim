@@ -51,6 +51,7 @@ Run the following command to open the dashboard:
 
 | Key | Action |
 | --- | --------- |
+| `<leader>gw` | Open Wrapped dashboard |
 | `<` | prev year (configurable) |
 | `>` | next year (configurable) |
 | `q` | Close dashboard (configurable) |

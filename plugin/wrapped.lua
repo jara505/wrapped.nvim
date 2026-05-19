@@ -14,6 +14,11 @@ vim.api.nvim_create_user_command(
   {}
 )
 
+-- Global keybinding to open Wrapped dashboard
+vim.keymap.set("n", "<leader>gw", function()
+  require("wrapped").run()
+end, { desc = "Open Wrapped dashboard" })
+
 -- vim.api.nvim_create_user_command(
 --   "WrappedProject",
 --   function() require("wrapped").run() end,

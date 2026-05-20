@@ -7,6 +7,17 @@ local plugins = require "wrapped.core.plugins"
 local files = require "wrapped.core.files"
 local loading = require "wrapped.ui.loading"
 
+---Check whether the configured path matches the Neovim config dir.
+---@return boolean
+local function is_nvim_config_path()
+  local p = state.config.path or ""
+  if p == "" then return false end
+  if p:sub(1, 1) == "~" then p = (os.getenv "HOME" or "") .. p:sub(2) end
+  local resolved = vim.fn.resolve(vim.fn.fnamemodify(p, ":p")):gsub("/+$", "")
+  local nvim_cfg = vim.fn.resolve(vim.fn.stdpath "config"):gsub("/+$", "")
+  return resolved == nvim_cfg
+end
+
 ---@param opts? WrappedConfig
 M.setup = function(opts)
   state.config = vim.tbl_deep_extend("force", state.config, opts or {})
@@ -57,9 +68,11 @@ M.run = function()
     end
   end
 
+  state.show_plugins = is_nvim_config_path()
+
   ---@type Wrapped.Results
   local results = {}
-  local total = 3
+  local total = state.show_plugins and 3 or 2
   local done = 0
 
   loading.open()
@@ -82,10 +95,12 @@ M.run = function()
     check()
   end)
 
-  plugins.get_history_async(function(history)
-    results.plugins = history
-    check()
-  end)
+  if state.show_plugins then
+    plugins.get_history_async(function(history)
+      results.plugins = history
+      check()
+    end)
+  end
 end
 
 return M

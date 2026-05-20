@@ -35,21 +35,27 @@ local function build_content(results)
 
   local lines = {}
 
+  local show_plugins = state.show_plugins
+
   -- progress bars
   vim.list_extend(
     lines,
     bars.stats_bars(
       git.total_count,
-      plugins_mod.get_count(),
+      show_plugins and plugins_mod.get_count() or 0,
       plugin_history and plugin_history.total_ever_installed or 0,
-      files and files.total_lines or 0
+      files and files.total_lines or 0,
+      show_plugins
     )
   )
   table.insert(lines, { { " ", "" } })
   table.insert(lines, { { " ", "" } })
 
   -- plugin & file info tables
-  vim.list_extend(lines, tables.plugins_files(plugin_history, files, width))
+  vim.list_extend(
+    lines,
+    tables.plugins_files(plugin_history, files, width, show_plugins)
+  )
 
   -- sessions & history tables
   if config_stats then
@@ -72,16 +78,21 @@ local function build_content(results)
   table.insert(lines, { { " ", "" } })
 
   -- charts row (size + plugin growth)
-  local size_chart = charts.size(size_history, left_w)
-  local growth_chart = charts.plugin_growth(plugin_history, right_w + 4)
+  if show_plugins then
+    local size_chart = charts.size(size_history, left_w)
+    local growth_chart = charts.plugin_growth(plugin_history, right_w + 4)
 
-  vim.list_extend(
-    lines,
-    voltui.grid_col {
-      { lines = size_chart, w = left_w, pad = gap },
-      { lines = growth_chart, w = right_w },
-    }
-  )
+    vim.list_extend(
+      lines,
+      voltui.grid_col {
+        { lines = size_chart, w = left_w, pad = gap },
+        { lines = growth_chart, w = right_w },
+      }
+    )
+  else
+    local size_chart = charts.size(size_history, width)
+    vim.list_extend(lines, size_chart)
+  end
   table.insert(lines, { { " ", "" } })
 
   -- bottom row (freq chart + top files)

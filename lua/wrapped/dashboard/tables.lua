@@ -43,13 +43,37 @@ function M.sessions_history(config_stats, git, width)
 end
 
 -- oldest/newest plugin + biggest/smallest file tables
----@param plugin_history Wrapped.PluginHistory
+---@param plugin_history Wrapped.PluginHistory|nil
 ---@param file_stats Wrapped.FileStats
 ---@param width integer
+---@param show_plugins? boolean
 ---@return string[][][] section
-function M.plugins_files(plugin_history, file_stats, width)
+function M.plugins_files(plugin_history, file_stats, width, show_plugins)
   local barlen = math.floor((width - 2) / 2) + 2
   local table_w = math.floor((barlen - 2) / 2)
+
+  if show_plugins == false then
+    local b = (file_stats and file_stats.biggest) or {}
+    local s = (file_stats and file_stats.smallest) or {}
+    local full_w = width - 2
+
+    return voltui.table({
+      {
+        {
+          { truncate(b.name or "None", full_w - 20), "Normal" },
+          { " - ", "Comment" },
+          { (b.lines or 0) .. " lines", "Comment" },
+        },
+      },
+      {
+        {
+          { truncate(s.name or "None", full_w - 20), "Normal" },
+          { " - ", "Comment" },
+          { (s.lines or 0) .. " lines", "Comment" },
+        },
+      },
+    }, full_w, "normal", { "  Biggest & smallest file", "WrappedYellow0" })
+  end
 
   local function plugin_table(title, name, date)
     local data = {

@@ -21,6 +21,7 @@
 ---@field commit_activity table<string, integer>|nil
 ---@field heatmap_year integer
 ---@field first_commit_year integer|nil
+---@field show_plugins boolean
 
 -- core data
 

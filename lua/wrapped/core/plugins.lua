@@ -1,9 +1,10 @@
 ---@class Wrapped.Core.Plugins
 local M = {}
 
----@return string path
+---@return string|nil path
 local function get_path()
-  local p = require("wrapped.state").config.path or ""
+  local p = require("wrapped.state").config.path
+  if not p or p == "" then return nil end
   if p:sub(1, 1) == "~" then p = (os.getenv("HOME") or "") .. p:sub(2) end
   return p
 end

@@ -1,9 +1,10 @@
 ---@class Wrapped.Core.Git
 local M = {}
 
----@return string path
+---@return string|nil path
 local function get_path()
-  local p = require("wrapped.state").config.path or ""
+  local p = require("wrapped.state").config.path
+  if not p or p == "" then return nil end
   if p:sub(1, 1) == "~" then p = (os.getenv("HOME") or "") .. p:sub(2) end
   return p
 end
@@ -11,9 +12,14 @@ end
 ---@param args string[]
 ---@param cb fun(stdout: string)
 local function exec_git(args, cb)
+  local path = get_path()
+  if not path then
+    vim.schedule(function() cb("") end)
+    return
+  end
   vim.system(
     { "git", unpack(args) },
-    { cwd = get_path(), text = true },
+    { cwd = path, text = true },
     function(out)
       vim.schedule(function() cb(out.stdout or "") end)
     end
@@ -118,7 +124,7 @@ end
 ---@param cb fun(data: Wrapped.GitStats)
 function M.get_all_data_async(year, cb)
   local data = {} ---@type Wrapped.GitStats
-  local total = 5
+  local total = 4
   local count = 0
 
   local function check()
@@ -139,17 +145,28 @@ function M.get_all_data_async(year, cb)
     check()
   end)
 
-  -- config stats (streak, lifetime)
+  -- config stats (streak, lifetime) + commit activity for heatmap (merged, was 2 calls)
   exec_git({ "log", "--format=%ad", "--date=short" }, function(out)
     local lines = vim.split(out, "\n", { trimempty = true })
+
+    -- cache for heatmap year cycling (bug 4 fix)
+    require("wrapped.state").cached_commit_log = lines
+
     local dates = {}
     local date_counts = {}
     local monthly_counts = {}
+    local activity_counts = {}
     for _, d in ipairs(lines) do
       table.insert(dates, d)
       date_counts[d] = (date_counts[d] or 0) + 1
       local ym = d:sub(1, 7)
       monthly_counts[ym] = (monthly_counts[ym] or 0) + 1
+      -- commit activity filtered by target year
+      local y, m, day = d:match "(%d+)-(%d+)-(%d+)"
+      if y == tostring(year) then
+        local key = day .. m .. y
+        activity_counts[key] = (activity_counts[key] or 0) + 1
+      end
     end
 
     local sorted_months = {}
@@ -187,25 +204,11 @@ function M.get_all_data_async(year, cb)
       last_change = dates[1] and M._parse_last_change(dates[1]) or "Unknown",
       lifetime = sorted[1] and M._parse_lifetime(sorted[1]) or "Unknown",
     }
+    data.commit_activity = activity_counts
     check()
   end)
 
-  -- commit activity for heatmap
-  exec_git({ "log", "--format=%ad", "--date=short" }, function(out)
-    local lines = vim.split(out, "\n", { trimempty = true })
-    local counts = {}
-    for _, d in ipairs(lines) do
-      local y, m, day = d:match "(%d+)-(%d+)-(%d+)"
-      if y == tostring(year) then
-        local key = day .. m .. y
-        counts[key] = (counts[key] or 0) + 1
-      end
-    end
-    data.commit_activity = counts
-    check()
-  end)
-
-  -- size history
+  -- size history (parallelized, was sequential chain)
   exec_git(
     { "log", "--reverse", "--format=%H %ad", "--date=short" },
     function(out)
@@ -226,36 +229,44 @@ function M.get_all_data_async(year, cb)
         table.insert(samples, log_lines[#log_lines])
       end
 
-      local values, labels = {}, {}
+      local values = {}
+      local labels = {}
+      -- pre-allocate to avoid holes from out-of-order completion
+      for _ in ipairs(samples) do
+        table.insert(values, 0)
+        table.insert(labels, "")
+      end
 
-      -- sequential chain to avoid blocking event loop
-      local function process_next(i)
-        if i > #samples then
-          vim.schedule(function()
-            data.size_history = { values = values, labels = labels }
-            check()
-          end)
-          return
-        end
+      local completed = 0
+      local total_samples = #samples
 
-        local hash, date = samples[i]:match "(%S+)%s+(%S+)"
-        if hash and empty_tree then
+      local function on_all_done()
+        vim.schedule(function()
+          data.size_history = { values = values, labels = labels }
+          check()
+        end)
+      end
+
+      -- run all diffs in parallel — vim.system is non-blocking
+      for idx, sample in ipairs(samples) do
+        local hash, date = sample:match "(%S+)%s+(%S+)"
+        if hash then
           vim.system(
             { "git", "diff", "--shortstat", empty_tree, hash },
             { cwd = get_path(), text = true },
             function(diff_out)
               local ins = (diff_out.stdout or ""):match "(%d+) insertion"
-              table.insert(values, ins and tonumber(ins, 10) or 0)
-              table.insert(labels, date)
-              process_next(i + 1)
+              values[idx] = ins and tonumber(ins, 10) or 0
+              labels[idx] = date
+              completed = completed + 1
+              if completed == total_samples then on_all_done() end
             end
           )
         else
-          process_next(i + 1)
+          completed = completed + 1
+          if completed == total_samples then on_all_done() end
         end
       end
-
-      process_next(1)
     end
   )
 end

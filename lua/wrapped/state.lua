@@ -34,6 +34,9 @@ local M = {
   heatmap_year = tonumber(os.date "%Y") or 2024,
   first_commit_year = nil,
   show_plugins = false,
+
+  -- cached data for refresh / year cycling
+  cached_commit_log = nil, ---@type string[]|nil
 }
 
 return M

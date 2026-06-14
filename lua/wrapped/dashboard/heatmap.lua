@@ -127,22 +127,34 @@ end
 -- re-fetch commit activity for a different year and redraw
 ---@param buf integer
 function M.refresh(buf)
+  local function filter_by_year(lines)
+    local counts = {}
+    for _, d in ipairs(lines) do
+      local y, m, day = d:match "(%d+)-(%d+)-(%d+)"
+      if y == tostring(state.heatmap_year) then
+        local key = day .. m .. y
+        counts[key] = (counts[key] or 0) + 1
+      end
+    end
+    state.commit_activity = counts
+    require("volt").redraw(buf, "git_log")
+  end
+
+  -- use cached log from initial fetch if available (bug 4 fix)
+  local cached = state.cached_commit_log
+  if cached then
+    filter_by_year(cached)
+    return
+  end
+
+  -- fallback: fetch from git
   vim.system(
     { "git", "log", "--format=%ad", "--date=short" },
     { cwd = state.config.path, text = true },
     function(out)
       vim.schedule(function()
         local lines = vim.split(out.stdout or "", "\n", { trimempty = true })
-        local counts = {}
-        for _, d in ipairs(lines) do
-          local y, m, day = d:match "(%d+)-(%d+)-(%d+)"
-          if y == tostring(state.heatmap_year) then
-            local key = day .. m .. y
-            counts[key] = (counts[key] or 0) + 1
-          end
-        end
-        state.commit_activity = counts
-        require("volt").redraw(buf, "git_log")
+        filter_by_year(lines)
       end)
     end
   )

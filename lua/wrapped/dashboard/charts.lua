@@ -43,8 +43,8 @@ function M.size(size_history, width)
     }
   end
 
-  local min_val = math.min(unpack(vals))
-  local max_val = math.max(unpack(vals))
+  local min_val = #vals > 0 and math.min(unpack(vals)) or 0
+  local max_val = #vals > 0 and math.max(unpack(vals)) or 0
   local diff = max_val - min_val
 
   -- dynamic baseline to zoom in on variation
@@ -117,8 +117,8 @@ function M.plugin_growth(plugin_history, width)
     table.insert(vals, entry.count or 0)
   end
 
-  local min_val = math.min(unpack(vals))
-  local max_val = math.max(unpack(vals))
+  local min_val = #vals > 0 and math.min(unpack(vals)) or 0
+  local max_val = #vals > 0 and math.max(unpack(vals)) or 0
   local diff = max_val - min_val
 
   local baseline = diff > 5 and math.max(0, math.floor(min_val - diff * 0.3))
@@ -176,7 +176,7 @@ function M.commit_freq(commit_history, width)
     return chart
   end
 
-  local max_val = math.max(unpack(commit_history))
+  local max_val = #commit_history > 0 and math.max(unpack(commit_history)) or 0
   if max_val == 0 then max_val = 1 end
 
   local scaled = {} ---@type integer[]

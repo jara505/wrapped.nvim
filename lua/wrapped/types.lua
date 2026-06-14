@@ -8,6 +8,7 @@
 ---@field size { width: integer, height: integer }
 ---@field exclude_filetype string[]
 ---@field cap { commits: integer, plugins: integer, plugins_ever: integer, lines: integer }
+---@field keys? { close: string, refresh: string, prev_year: string, next_year: string }
 
 -- state
 

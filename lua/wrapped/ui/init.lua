@@ -206,6 +206,18 @@ M.open = function(results)
   end
   api.nvim_buf_set_keymap(buf, "n", "<Esc>", "", map_opts)
 
+  -- refresh key (was defined in config but never implemented — bug 6 fix)
+  if keys.refresh then
+    api.nvim_buf_set_keymap(buf, "n", keys.refresh, "", {
+      noremap = true,
+      silent = true,
+      callback = function()
+        close()
+        require("wrapped").run()
+      end,
+    })
+  end
+
   -- year cycling
   local cur_year = tonumber(os.date "%Y", 10)
   local function cycle_year(delta)
